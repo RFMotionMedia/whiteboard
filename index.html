@@ -88,6 +88,9 @@ button.row:active{background:#e8eaee}
 #txbar[hidden]{display:none}
 #txbar .b{width:46px;height:46px}
 #txmove{cursor:grab;touch-action:none}
+#txsize{position:fixed;z-index:4;width:48px;height:48px;margin:-24px 0 0 -24px;display:grid;place-items:center;cursor:nwse-resize;touch-action:none}
+#txsize[hidden]{display:none}
+#txsize::after{content:"";width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--acc);box-shadow:0 1px 4px rgba(17,24,39,.3)}
 #txbar #txdone{width:auto;padding:0 16px;font:inherit;font-weight:600;color:var(--acc)}
 #inst{position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:6px;max-width:calc(100% - 20px);padding:6px 6px 6px 18px;background:#fff;border:1px solid var(--line);border-radius:30px;font-size:16px;white-space:nowrap;box-shadow:0 2px 6px rgba(17,24,39,.07),0 10px 30px rgba(17,24,39,.14)}
 #inst[hidden]{display:none}
@@ -145,6 +148,7 @@ button.row:active{background:#e8eaee}
 
 <div id="inst" hidden><span>Add Whiteboard to this device</span><button id="inst-yes">Install</button><button class="b" id="inst-no" title="Not now" aria-label="Not now"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 
+<div id="txsize" hidden title="Drag to resize" aria-label="Drag to resize text"></div>
 <div id="txbar" hidden>
   <button class="b" id="txmove" title="Drag to move" aria-label="Drag to move"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg></button>
   <button class="b" id="txdel" title="Delete text" aria-label="Delete text"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
@@ -169,7 +173,7 @@ const TOOLS={
 };
 TOOLS.tx={colors:TOOLS.pen.colors,names:TOOLS.pen.names,sizes:[18,28,44],range:[12,96]};
 const FONT='system-ui,Roboto,"Segoe UI",sans-serif';
-const tl=$('#texts'),bar=$('#txbar');
+const tl=$('#texts'),bar=$('#txbar'),hz=$('#txsize');
 let st={tool:'pen',pen:{c:0,w:5},hl:{c:0,w:24},er:{w:36},tx:{c:0,w:28},paper:'dots',tip:false,follow:true};
 let texts=[],els=new Map(),ed=null,tp=null;
 let strokes=[],undo=[],redo=[],view={x:0,y:0,s:1},rv={x:0,y:0,s:1},moved=false;
@@ -307,6 +311,11 @@ function act(a,back){
     const v=back?a.before:a.after,i=texts.findIndex(t=>t.id===a.id);
     if(v){const o={...v};if(i>=0)texts[i]=o;else texts.push(o);persist(s=>s.put(o))}
     else{if(i>=0)texts.splice(i,1);persist(s=>s.delete(a.id))}
+    if(a.mkb){                                       /* marks back to their exact earlier shape */
+      const L=back?a.mkb:a.mka,ks=[];
+      for(const m of L){const k=strokes.find(q=>q.id===m.id);if(k){k.p=m.p.slice();k.w=m.w;bb(k);ks.push(k)}}
+      persist(s=>ks.forEach(k=>s.put(rec(k))));
+    }
     if(a.mk&&a.mk.length&&(a.dx||a.dy)){             /* its marks go back (or forward) with it */
       const g=back?-1:1,ks=strokes.filter(k=>a.mk.includes(k.id));
       for(const k of ks){const p=k.p;for(let j=0;j<p.length;j+=2){p[j]=r1(p[j]+g*a.dx);p[j+1]=r1(p[j+1]+g*a.dy)}bb(k)}
@@ -398,6 +407,7 @@ function posBar(){
   if(!ed)return;
   const r=ed.el.getBoundingClientRect();let y=r.top-60;if(y<8)y=Math.min(r.bottom+10,H-160);
   bar.style.left=clamp(r.left,8,Math.max(8,W-bar.offsetWidth-8))+'px';bar.style.top=y+'px';
+  hz.style.left=r.right+'px';hz.style.top=r.bottom+'px';
 }
 function edit(t,isNew,cx,cy){
   const el=els.get(t.id);if(!el)return;
@@ -408,19 +418,21 @@ function edit(t,isNew,cx,cy){
   if(cx!=null&&document.caretRangeFromPoint)r=document.caretRangeFromPoint(cx,cy);
   if(!r||!el.contains(r.startContainer)){r=document.createRange();r.selectNodeContents(el);r.collapse(false)}
   const sel=getSelection();sel.removeAllRanges();sel.addRange(r);
-  $('#hint').classList.add('off');bar.hidden=false;posBar();ui();
+  $('#hint').classList.add('off');bar.hidden=false;hz.hidden=false;posBar();ui();
 }
 function finishEdit(){
   if(!ed)return;
-  const{t,el,before}=ed,mk=ed.mk||[],dx=mk.length?r1(t.x-ed.bx):0,dy=mk.length?r1(t.y-ed.by):0;ed=null;bar.hidden=true;
+  const{t,el,before}=ed,mk=ed.mk||[],snap=ed.snap;ed=null;bar.hidden=true;hz.hidden=true;
   t.txt=el.innerText.replace(/\s+$/,'');
   let aft=null;const i=texts.indexOf(t);
   if(t.txt)aft={...t};else if(i>=0)texts.splice(i,1);
   if(!aft)persist(s=>s.delete(t.id));
   if(JSON.stringify(before)!==JSON.stringify(aft)){
-    undo.push({a:'tx',id:t.id,before,after:aft,mk:mk.map(k=>k.id),dx,dy});redo.length=0;
+    const act={a:'tx',id:t.id,before,after:aft};
+    if(snap&&mk.length){act.mkb=mk.map((k,n)=>({id:k.id,p:snap[n].p,w:snap[n].w}));act.mka=mk.map(k=>({id:k.id,p:k.p.slice(),w:k.w}))}
+    undo.push(act);redo.length=0;
     if(aft)persist(s=>s.put(aft));
-    if(dx||dy)persist(s=>mk.forEach(k=>s.put(rec(k))));
+    if(act.mka)persist(s=>mk.forEach(k=>s.put(rec(k))));
   }
   drawTexts();ui();hint();
 }
@@ -479,15 +491,37 @@ function txUp(e){
 }
 {
   const mv=$('#txmove');let hd=null;
-  mv.addEventListener('pointerdown',e=>{if(!ed)return;e.preventDefault();try{mv.setPointerCapture(e.pointerId)}catch(_){}hd={x:e.clientX,y:e.clientY,ox:ed.t.x,oy:ed.t.y};
-    if(!ed.mk){ed.mk=attached(ed.t);ed.orig=ed.mk.map(k=>k.p.slice());ed.bx=ed.t.x;ed.by=ed.t.y}});
+  const grab=()=>{if(!ed.mk){ed.mk=attached(ed.t);ed.snap=ed.mk.map(k=>({p:k.p.slice(),w:k.w}))}};
+  mv.addEventListener('pointerdown',e=>{if(!ed)return;e.preventDefault();try{mv.setPointerCapture(e.pointerId)}catch(_){}grab();
+    hd={x:e.clientX,y:e.clientY,ox:ed.t.x,oy:ed.t.y,orig:ed.mk.map(k=>k.p.slice())}});
   mv.addEventListener('pointermove',e=>{
     if(!hd||!ed)return;const t=ed.t;
     t.x=r1(hd.ox+(e.clientX-hd.x)/view.s);t.y=r1(hd.oy+(e.clientY-hd.y)/view.s);
     ed.el.style.left=t.x+'px';ed.el.style.top=t.y+'px';posBar();
-    carry(ed.mk,ed.orig,t.x-ed.bx,t.y-ed.by);
+    carry(ed.mk,hd.orig,t.x-hd.ox,t.y-hd.oy);
   });
   const end=()=>{hd=null};mv.addEventListener('pointerup',end);mv.addEventListener('pointercancel',end);
+  /* corner handle: drag to scale the text (and its marks) from the top-left corner */
+  let rz=null;
+  hz.addEventListener('pointerdown',e=>{
+    if(!ed)return;e.preventDefault();try{hz.setPointerCapture(e.pointerId)}catch(_){}grab();
+    const t=ed.t,ax=t.x*view.s+view.x,ay=t.y*view.s+view.y,r=ed.el.getBoundingClientRect();
+    rz={ax,ay,d0:Math.max(20,(r.right-ax)+(r.bottom-ay)),ox:e.clientX-r.right,oy:e.clientY-r.bottom,s0:t.s,
+        orig:ed.mk.map(k=>({p:k.p.slice(),w:k.w}))};
+  });
+  hz.addEventListener('pointermove',e=>{
+    if(!rz||!ed)return;const t=ed.t;
+    let k=((e.clientX-rz.ox-rz.ax)+(e.clientY-rz.oy-rz.ay))/rz.d0;
+    k=clamp(k,10/(rz.s0*view.s),200/(rz.s0*view.s));          /* 10–200 px on screen */
+    t.s=r1(rz.s0*k);ed.el.style.fontSize=t.s+'px';
+    const X=t.x,Y=t.y;
+    ed.mk.forEach((m,n)=>{const o=rz.orig[n],p=m.p;for(let j=0;j<p.length;j+=2){p[j]=r1(X+(o.p[j]-X)*k);p[j+1]=r1(Y+(o.p[j+1]-Y)*k)}m.w=r1(o.w*k)||.1;bb(m)});
+    if(ed.mk.length)sched(1);
+    posBar();
+  });
+  const rend=()=>{if(rz&&ed){st.tx.w=clamp(Math.round(ed.t.s*view.s),TOOLS.tx.range[0],TOOLS.tx.range[1]);save()}rz=null};
+  hz.addEventListener('pointerup',rend);hz.addEventListener('pointercancel',rend);
+  hz.addEventListener('mousedown',e=>e.preventDefault());
   /* toolbar taps keep the cursor (and on-screen keyboard) in the text box */
   for(const el of [bar,tray,$('#menu')])el.addEventListener('mousedown',e=>{if(ed)e.preventDefault()});
   $('#txdel').onclick=()=>{if(ed){ed.el.textContent='';finishEdit()}};
