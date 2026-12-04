@@ -774,7 +774,7 @@ async function boot(){
 }
 boot();
 /* installed-app support: only when served from a web address (does nothing for a local file) */
-try{if(!framed&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+try{if(!framed&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
 }
 </script>
 </body>
