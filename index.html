@@ -107,6 +107,21 @@ button.row:active{background:#e8eaee}
 .acts button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #no{background:#f1f2f4;color:var(--ink)}
 #yes{background:#d92d20;color:#fff}
+#boards{position:fixed;inset:0;z-index:7;background:#f4f5f7;overflow-y:auto;padding:18px 20px 40px}
+#boards[hidden]{display:none}
+.bhead{display:flex;align-items:center;justify-content:space-between;max-width:1120px;margin:0 auto 16px}
+.bhead h2{margin:0;font-size:26px;font-weight:600}
+#bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;max-width:1120px;margin:0 auto}
+.tile{position:relative;display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 2px 8px rgba(17,24,39,.06)}
+.tile.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.thumb{display:block;width:100%;aspect-ratio:8/5;border:0;padding:0;background:#fff;cursor:pointer;color:#9aa1ab;font:inherit;font-size:15px}
+.thumb img{display:block;width:100%;height:100%;object-fit:contain}
+.tfoot{display:flex;align-items:center;gap:2px;padding:4px 4px 4px 10px;border-top:1px solid var(--line)}
+.tname{flex:1;min-width:0;height:46px;padding:0 8px;border:0;border-radius:10px;background:transparent;font:inherit;font-size:17px;color:var(--ink)}
+.tname:focus{outline:2px solid var(--acc);background:#fff}
+.badge{position:absolute;top:10px;left:10px;padding:4px 10px;border-radius:99px;background:var(--acc);color:#fff;font-size:13px;font-weight:600;pointer-events:none}
+.tnew{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:200px;border:2px dashed #c3c8d0;border-radius:18px;background:transparent;font:inherit;font-size:18px;font-weight:600;color:var(--ink);cursor:pointer}
+.tnew svg{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 @media(max-width:720px){.b{width:43px;height:43px}.sw span{width:23px;height:23px}.sep{margin:0 3px}#toast{bottom:86px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -118,6 +133,8 @@ button.row:active{background:#e8eaee}
 <button id="recenter" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Recenter</button>
 
 <div class="tray" role="toolbar" aria-label="Drawing tools">
+  <button class="b" id="bbtn" title="Boards" aria-label="Boards"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></button>
+  <span class="sep" id="bsep"></span>
   <button class="b" data-tool="pen" title="Pen (P)" aria-label="Pen"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/></svg></button>
   <button class="b" data-tool="hl" title="Highlighter (H)" aria-label="Highlighter"><svg viewBox="0 0 24 24"><path d="M9.5 16.5l-3-3L15 5l4 4-8.5 8.5z"/><path d="M6.5 13.5L4 18l2 2 4.5-2.5"/><path d="M13 21h7"/></svg></button>
   <button class="b" data-tool="er" title="Eraser (E)" aria-label="Eraser"><svg viewBox="0 0 24 24"><path d="M8.5 20L4 15.5a2 2 0 0 1 0-2.8L12.7 4a2 2 0 0 1 2.8 0l4.5 4.5a2 2 0 0 1 0 2.8L11 20z"/><path d="M8 9l7 7"/><path d="M11 20h9"/></svg></button>
@@ -155,7 +172,12 @@ button.row:active{background:#e8eaee}
   <button class="b" id="txdone">Done</button>
 </div>
 
-<div id="scrim" hidden><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgt"><h2 id="dlgt">Clear the whole board?</h2><p>You can still undo this right after.</p><div class="acts"><button id="no">Cancel</button><button id="yes">Clear</button></div></div></div>
+<div id="boards" hidden role="dialog" aria-modal="true" aria-labelledby="bdt">
+  <div class="bhead"><h2 id="bdt">Boards</h2><button class="b" id="bclose" title="Back to board" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="bgrid"></div>
+</div>
+
+<div id="scrim" hidden><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgt"><h2 id="dlgt">Clear the whole board?</h2><p id="dlgp">You can still undo this right after.</p><div class="acts"><button id="no">Cancel</button><button id="yes">Clear</button></div></div></div>
 
 <div id="toast" role="status" aria-live="polite"><span id="tmsg"></span><button id="tbtn">Undo</button></div>
 
@@ -639,20 +661,25 @@ $('#inst-yes').onclick=install;$('#m-install').onclick=install;
 $('#inst-no').onclick=()=>{$('#inst').hidden=true;st.noInst=true;save();toast('You can install later from the ⋯ menu')};
 const scrim=$('#scrim');
 const shut=()=>{scrim.hidden=true};
-$('#clear').onclick=()=>{closePops();finishEdit();if(!strokes.length&&!texts.length)return;scrim.hidden=false;$('#no').focus()};
+let yesFn=null;
+function ask(title,body,yes,fn){$('#dlgt').textContent=title;$('#dlgp').textContent=body;$('#yes').textContent=yes;yesFn=fn;scrim.hidden=false;$('#no').focus()}
+$('#clear').onclick=()=>{closePops();finishEdit();if(!strokes.length&&!texts.length)return;ask('Clear the whole board?','You can still undo this right after.','Clear',clearBoard)};
 $('#no').onclick=shut;
-$('#yes').onclick=()=>{shut();clearBoard()};
+$('#yes').onclick=()=>{shut();if(yesFn)yesFn()};
 scrim.addEventListener('pointerdown',e=>{if(e.target===scrim)shut()});
 if(framed)$('#m-save').hidden=true;
-$('#m-save').onclick=()=>{
-  closePops();finishEdit();const b=inkBox();if(!b){toast('Nothing to save yet');return}
-  const pad=40,w=b[2]-b[0]+pad*2,h=b[3]-b[1]+pad*2,sc=Math.min(2,8000/Math.max(w,h));
+/* the board as a picture: full size for saving, or fitted into fw×fh for a board tile */
+function picture(fw,fh){
+  const b=inkBox();if(!b)return null;
+  const bw=Math.max(1,b[2]-b[0]),bh=Math.max(1,b[3]-b[1]);let sc,cw,ch,ox,oy;
+  if(fw){const pad=14;sc=Math.min(1,(fw-pad*2)/bw,(fh-pad*2)/bh);cw=fw;ch=fh;ox=(fw-bw*sc)/2-b[0]*sc;oy=(fh-bh*sc)/2-b[1]*sc}
+  else{const pad=40,w=bw+pad*2,h=bh+pad*2;sc=Math.min(2,8000/Math.max(w,h));cw=Math.ceil(w*sc);ch=Math.ceil(h*sc);ox=(pad-b[0])*sc;oy=(pad-b[1])*sc}
   const a=document.createElement('canvas'),o=document.createElement('canvas');
-  a.width=o.width=Math.ceil(w*sc);a.height=o.height=Math.ceil(h*sc);
-  const x=a.getContext('2d');x.setTransform(sc,0,0,sc,(pad-b[0])*sc,(pad-b[1])*sc);strokes.forEach(k=>drawStroke(x,k));
+  a.width=o.width=cw;a.height=o.height=ch;
+  const x=a.getContext('2d');x.setTransform(sc,0,0,sc,ox,oy);strokes.forEach(k=>drawStroke(x,k));
   const y=o.getContext('2d');y.fillStyle='#fff';y.fillRect(0,0,o.width,o.height);y.drawImage(a,0,0);
   /* typed text: read each line's real position from the page so the picture matches the screen */
-  y.setTransform(sc,0,0,sc,(pad-b[0])*sc,(pad-b[1])*sc);y.textBaseline='alphabetic';
+  y.setTransform(sc,0,0,sc,ox,oy);y.textBaseline='alphabetic';
   const R=document.createRange();
   for(const t of texts){
     const el=els.get(t.id),n=el&&el.firstChild;if(!n||n.nodeType!==3)continue;
@@ -667,6 +694,10 @@ $('#m-save').onclick=()=>{
     }
     flush();
   }
+  return o;
+}
+$('#m-save').onclick=()=>{
+  closePops();finishEdit();const o=picture();if(!o){toast('Nothing to save yet');return}
   o.toBlob(bl=>{
     if(!bl){toast('Could not make the picture');return}
     const d=new Date(),p=n=>String(n).padStart(2,'0'),l=document.createElement('a');
@@ -686,6 +717,7 @@ $('#tbtn').onclick=()=>{$('#toast').classList.remove('on');if(tfn)tfn();tfn=null
 addEventListener('keydown',e=>{
   const k=e.key.toLowerCase(),m=e.ctrlKey||e.metaKey;
   if(!scrim.hidden){if(k==='escape')shut();return}
+  if(!bx.hidden){if(k==='escape'&&!e.target.classList.contains('tname'))closeBoards();return}
   if(ed){if(k==='escape')finishEdit();return}      /* typing: every other key belongs to the text box */
   if(m&&k==='z'){e.preventDefault();e.shiftKey?doRedo():doUndo()}
   else if(m&&k==='y'){e.preventDefault();doRedo()}
@@ -724,8 +756,10 @@ function openDb(){
   return new Promise(res=>{
     let done=false;const fin=v=>{if(!done){done=true;res(v)}};
     try{
-      const r=indexedDB.open('whiteboard',1);
-      r.onupgradeneeded=()=>{r.result.createObjectStore('strokes',{keyPath:'id'});r.result.createObjectStore('meta')};
+      const r=indexedDB.open('whiteboard',2);
+      r.onupgradeneeded=()=>{const d=r.result,has=n=>d.objectStoreNames.contains(n);
+        if(!has('strokes'))d.createObjectStore('strokes',{keyPath:'id'});if(!has('meta'))d.createObjectStore('meta');
+        if(!has('boards'))d.createObjectStore('boards',{keyPath:'id'})};   /* boards not open right now */
       r.onsuccess=()=>fin(r.result);r.onerror=r.onblocked=()=>fin(null);
     }catch(e){fin(null)}
     setTimeout(()=>fin(null),2500);
@@ -733,18 +767,18 @@ function openDb(){
 }
 function readDb(){
   return new Promise((res,rej)=>{
-    const t=db.transaction(['strokes','meta']),a=t.objectStore('strokes').getAll(),b=t.objectStore('meta').get('state');
-    t.oncomplete=()=>res([a.result||[],b.result]);t.onerror=t.onabort=()=>rej();
+    const t=db.transaction(['strokes','meta']),a=t.objectStore('strokes').getAll(),b=t.objectStore('meta').get('state'),c=t.objectStore('meta').get('boards');
+    t.oncomplete=()=>res([a.result||[],b.result,c.result]);t.onerror=t.onabort=()=>rej();
   });
 }
-function start(d,mig){
+function loadBoard(d){
+  texts=[];strokes=[];view={x:0,y:0,s:1};moved=false;undo=[];redo=[];
   if(d){
     const all=Array.isArray(d.strokes)?d.strokes:[];
     texts=all.filter(k=>k&&k.t==='tx'&&typeof k.txt==='string'&&k.txt&&isFinite(k.x)&&isFinite(k.y)&&k.s>0)
       .map(({id,x,y,s,c,txt})=>({id,t:'tx',x:+x,y:+y,s:+s,c:String(c),txt}));
     strokes=all.filter(k=>k&&k.t!=='tx'&&TOOLS[k.t]&&Array.isArray(k.p)&&k.p.length>=2&&k.p.length%2===0&&k.w>0);
     if(d.view&&isFinite(d.view.s)&&d.view.s>0)view={x:+d.view.x||0,y:+d.view.y||0,s:clamp(d.view.s,.2,5)};
-    if(d.st&&TOOLS[d.st.tool]){st.tip=!!d.st.tip;st.noInst=!!d.st.noInst;st.follow=d.st.follow!==false;for(const t of ['pen','hl','er','tx'])if(d.st[t]){const o=d.st[t],[lo,hi]=TOOLS[t].range;st[t]={c:clamp(o.c|0,0,4),w:o.w>0?clamp(+o.w,lo,hi):TOOLS[t].sizes[clamp(o.s|0,0,2)]}}st.tool=d.st.tool;if(['plain','dots','grid'].includes(d.st.paper))st.paper=d.st.paper}
     moved=!!d.moved;
   }
   let mx=0;for(const k of [...strokes,...texts])if(k.id>0)mx=Math.max(mx,k.id);
@@ -755,21 +789,98 @@ function start(d,mig){
     bb(k);
   }
   nextId=mx+1;
+}
+function start(d,mig){
+  loadBoard(d);
+  if(d){
+    if(d.st&&TOOLS[d.st.tool]){st.tip=!!d.st.tip;st.noInst=!!d.st.noInst;st.follow=d.st.follow!==false;for(const t of ['pen','hl','er','tx'])if(d.st[t]){const o=d.st[t],[lo,hi]=TOOLS[t].range;st[t]={c:clamp(o.c|0,0,4),w:o.w>0?clamp(+o.w,lo,hi):TOOLS[t].sizes[clamp(o.s|0,0,2)]}}st.tool=d.st.tool;if(['plain','dots','grid'].includes(d.st.paper))st.paper=d.st.paper}
+  }
   if(mig&&db)persist((s,m)=>{strokes.forEach(k=>s.put(rec(k)));m.put({view,st,moved},'state')},()=>{try{localStorage.removeItem(KEY)}catch(e){}});
   drawTexts();hint();
   addEventListener('resize',resize);ui();resize();
 }
+
+/* ---------- boards: the open board lives in 'strokes'; the others wait in 'boards' ---------- */
+const bx=$('#boards'),bgrid=$('#bgrid');
+let bl=null;                                   /* {cur, list:[{id,name,thumb,at}]} */
+const curB=()=>bl.list.find(b=>b.id===bl.cur);
+const saveBl=()=>persist((s,m)=>m.put(bl,'boards'));
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+function snapThumb(){const b=curB();if(!b)return;const c=picture(320,200);b.thumb=c?c.toDataURL('image/jpeg',.75):''}
+function newName(skip){const L=bl.list.filter(b=>b.id!==skip);let n=L.length+1;while(L.some(b=>b.name==='Board '+n))n++;return 'Board '+n}
+function showBoards(){
+  const L=[curB(),...bl.list.filter(b=>b.id!==bl.cur).sort((a,b)=>b.at-a.at)].filter(Boolean);
+  bgrid.innerHTML=`<button class="tnew" id="bnew"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New board</button>`+
+    L.map(b=>`<div class="tile${b.id===bl.cur?' on':''}" data-id="${b.id}">
+      <button class="thumb" aria-label="Open ${esc(b.name)}">${b.thumb?`<img alt="" src="${b.thumb}">`:'Empty'}</button>
+      ${b.id===bl.cur?'<span class="badge">Open now</span>':''}
+      <div class="tfoot"><input class="tname" value="${esc(b.name)}" maxlength="40" aria-label="Board name" spellcheck="false">
+      <button class="b tdel" title="Delete board" aria-label="Delete ${esc(b.name)}"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div></div>`).join('');
+}
+function openBoards(){
+  closePops();finishEdit();if(cur)discard();
+  snapThumb();curB().at=Date.now();saveBl();showBoards();bx.hidden=false;bx.scrollTop=0;
+}
+function closeBoards(){if(document.activeElement)document.activeElement.blur();bx.hidden=true}
+/* put the open board away and bring another out, all in one step so nothing is ever half-saved */
+function swapTo(id,fresh,drop){
+  clearTimeout(saveT);saveT=0;
+  const mine={id:bl.cur,strokes:strokes.map(rec).concat(texts),view,moved};
+  const t=db.transaction(['strokes','meta','boards'],'readwrite'),S=t.objectStore('strokes'),M=t.objectStore('meta'),B=t.objectStore('boards');
+  t.onabort=()=>toast('Couldn’t switch boards — try again');
+  if(drop)B.delete(bl.cur);else B.put(mine);
+  const go=d=>{
+    d=d||{};const all=Array.isArray(d.strokes)?d.strokes:[];
+    S.clear();all.forEach(k=>S.put(k));B.delete(id);
+    if(drop)bl.list=bl.list.filter(b=>b.id!==bl.cur);
+    bl.cur=id;M.put(bl,'boards');M.put({view:d.view||{x:0,y:0,s:1},st,moved:!!d.moved},'state');
+    t.oncomplete=()=>{loadBoard(d);drawTexts();hint();ui();render();closeBoards();toast(curB().name)};
+  };
+  if(fresh)go(null);else{const g=B.get(id);g.onsuccess=()=>go(g.result)}
+}
+function newBoard(drop){
+  const id=Math.max(0,...bl.list.map(b=>b.id))+1;
+  bl.list.push({id,name:newName(drop?bl.cur:0),thumb:'',at:Date.now()});swapTo(id,true,drop);
+}
+function delBoard(id){
+  const b=bl.list.find(q=>q.id===id);if(!b)return;
+  ask(`Delete “${b.name}”?`,'This board and everything on it will be gone for good.','Delete',()=>{
+    if(id!==bl.cur){bl.list=bl.list.filter(q=>q.id!==id);persist((s,m)=>m.put(bl,'boards'));
+      try{db.transaction('boards','readwrite').objectStore('boards').delete(id)}catch(e){}showBoards();return}
+    const next=bl.list.filter(q=>q.id!==id).sort((p,q)=>q.at-p.at)[0];
+    if(next)swapTo(next.id,false,true);else newBoard(true);
+  });
+}
+$('#bbtn').onclick=openBoards;$('#bclose').onclick=closeBoards;
+bgrid.addEventListener('click',e=>{
+  if(e.target.closest('#bnew')){newBoard(false);return}
+  const tile=e.target.closest('.tile');if(!tile)return;const id=+tile.dataset.id;
+  if(e.target.closest('.tdel'))delBoard(id);
+  else if(e.target.closest('.thumb')){if(id===bl.cur)closeBoards();else{curB().at=Date.now();swapTo(id,false,false)}}
+});
+bgrid.addEventListener('change',e=>{
+  if(!e.target.classList.contains('tname'))return;
+  const b=bl.list.find(q=>q.id===+e.target.closest('.tile').dataset.id),v=e.target.value.trim();
+  if(!b)return;if(v){b.name=v;saveBl()}else e.target.value=b.name;
+});
+bgrid.addEventListener('keydown',e=>{if(e.target.classList.contains('tname')&&(e.key==='Enter'||e.key==='Escape'))e.target.blur()});
+bgrid.addEventListener('focusin',e=>{if(e.target.classList.contains('tname'))e.target.select()});
+
 async function boot(){
-  let old=null,d=null,mig=false;
+  let old=null,d=null,mig=false,b=null;
   try{old=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
   db=await openDb();
   if(db){
     try{
-      const[ss,m]=await readDb();
+      const[ss,m,bs]=await readDb();b=bs;
       if(!ss.length&&!m&&old){d=old;mig=true}     /* first run after the upgrade: carry the old board over */
       else d={...(m||{}),strokes:ss};
     }catch(e){db=null;d=old}
   }else d=old;
+  if(db){
+    bl=b&&Array.isArray(b.list)&&b.list.some(q=>q.id===b.cur)?b:{cur:1,list:[{id:1,name:'Board 1',thumb:'',at:Date.now()}]};
+    if(!b)saveBl();
+  }else{$('#bbtn').style.display=$('#bsep').style.display='none'}   /* no storage: one board only */
   start(d,mig);
 }
 boot();
