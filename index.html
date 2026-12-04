@@ -58,6 +58,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;transform-
 #rng::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:#fff;border:2px solid var(--acc)}
 #rng:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:8px}
 #menu{width:min(330px,calc(100vw - 24px))}
+.row[hidden]{display:none!important}
 .row{display:flex;align-items:center;gap:14px;width:100%;min-height:54px;padding:0 14px;border:0;background:transparent;border-radius:14px;font:inherit;font-size:17px;color:var(--ink);text-align:left;cursor:pointer}
 .row svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 @media(hover:hover){button.row:hover{background:#f3f4f6}}
@@ -647,7 +648,9 @@ $('#paper').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;st.pap
 $('#m-follow').onclick=()=>{st.follow=!st.follow;ui();save()};
 /* one-tap install: Chrome hands us the install prompt when the page is installable */
 let dip=null;
+const inApp=()=>matchMedia('(display-mode: standalone),(display-mode: window-controls-overlay),(display-mode: minimal-ui),(display-mode: fullscreen)').matches||navigator.standalone===true;
 addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();if(inApp())return;   /* already running as the installed app: never offer to install */
   e.preventDefault();dip=e;$('#m-install').hidden=false;
   if(!st.noInst)$('#inst').hidden=false;
 });
