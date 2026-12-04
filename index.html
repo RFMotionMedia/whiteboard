@@ -116,9 +116,9 @@ button.row:active{background:#e8eaee}
   <button class="b" data-tool="hl" title="Highlighter (H)" aria-label="Highlighter"><svg viewBox="0 0 24 24"><path d="M9.5 16.5l-3-3L15 5l4 4-8.5 8.5z"/><path d="M6.5 13.5L4 18l2 2 4.5-2.5"/><path d="M13 21h7"/></svg></button>
   <button class="b" data-tool="er" title="Eraser (E)" aria-label="Eraser"><svg viewBox="0 0 24 24"><path d="M8.5 20L4 15.5a2 2 0 0 1 0-2.8L12.7 4a2 2 0 0 1 2.8 0l4.5 4.5a2 2 0 0 1 0 2.8L11 20z"/><path d="M8 9l7 7"/><path d="M11 20h9"/></svg></button>
   <button class="b" data-tool="tx" title="Text (T)" aria-label="Text"><svg viewBox="0 0 24 24"><path d="M5 7V5h14v2"/><path d="M12 5v14"/><path d="M9 19h6"/></svg></button>
+  <button class="b" id="size" title="Thickness" aria-label="Thickness" aria-haspopup="true" aria-expanded="false"><span class="dot" id="sizedot"></span></button>
   <span class="sep"></span>
   <div id="sw"></div>
-  <button class="b" id="size" title="Thickness" aria-label="Thickness" aria-haspopup="true" aria-expanded="false"><span class="dot" id="sizedot"></span></button>
   <span class="sep"></span>
   <button class="b" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
   <button class="b" id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
@@ -528,7 +528,7 @@ function ui(){
   sw.innerHTML=T.colors.map((c,i)=>`<button class="b sw" data-i="${i}" aria-label="${T.names[i]}" title="${T.names[i]}" aria-pressed="${i===sel}"><span style="background:${c}"></span></button>`).join('');
   const d=$('#sizedot'),[lo,hi]=TOOLS[t].range,z=Math.round(6+20*(st[t].w-lo)/(hi-lo));
   d.style.width=d.style.height=z+'px';d.className='dot'+(t==='er'?' ring':'');
-  d.style.background=t==='er'?'':T.colors[st[t].c];
+  d.style.background='';
   $('#undo').disabled=!undo.length;$('#redo').disabled=!redo.length;$('#clear').disabled=!strokes.length&&!texts.length;
   $('#m-follow').setAttribute('aria-checked',st.follow);
   $('#h1').textContent=t==='tx'?'Tap anywhere to type':'Draw anywhere';
@@ -570,8 +570,8 @@ function szShow(){
   rng.style.setProperty('--p',(100*(w-lo)/(hi-lo))+'%');
   $('#szlabel').textContent=t==='tx'?'Text size':t==='er'?'Eraser size':'Thickness';
   dot.hidden=t==='tx';aa.hidden=t!=='tx';
-  if(t==='tx'){aa.style.fontSize=Math.min(w,52)+'px';aa.style.color=c}
-  else{const z=Math.min(w,64);dot.style.width=dot.style.height=z+'px';dot.className='dot'+(t==='er'?' ring':'');dot.style.background=c;dot.style.opacity=t==='hl'?'.5':'1'}
+  if(t==='tx'){aa.style.fontSize=Math.min(w,52)+'px';aa.style.color=''}
+  else{const z=Math.min(w,64);dot.style.width=dot.style.height=z+'px';dot.className='dot'+(t==='er'?' ring':'');dot.style.background=''}
 }
 $('#size').onclick=()=>{
   const t=st.tool,[lo,hi]=TOOLS[t].range;
